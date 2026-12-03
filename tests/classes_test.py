@@ -1926,6 +1926,59 @@ class GSPathFromFileTest(GSObjectsTestCase):
         self.assertEqual(positions_after, list(reversed(positions_before)))
 
 
+@pytest.mark.parametrize(
+    "closed,nodes,height",
+    [
+        (True, [(0, 0, "line"), (50, 100, "offcurve"), (100, 0, "qcurve")], 50),
+        (
+            False,
+            [
+                (0, 0, "line"),
+                (0, 180, "offcurve"),
+                (100, 0, "offcurve"),
+                (100, 0, "qcurve"),
+            ],
+            120,
+        ),
+        (
+            True,
+            [
+                (100, 0, "offcurve"),
+                (100, 100, "offcurve"),
+                (0, 100, "offcurve"),
+                (0, 0, "qcurve"),
+            ],
+            100,
+        ),
+        (
+            True,
+            [
+                (0, 0, "offcurve"),
+                (100, 0, "offcurve"),
+                (100, 100, "offcurve"),
+                (0, 100, "offcurve"),
+            ],
+            100,
+        ),
+    ],
+    ids=["single-control", "implied-point", "quadratic-only", "offcurve-only"],
+)
+def test_quadratic_bounds(tmp_path, closed, nodes, height):
+    font = generate_minimal_font(format_version=3)
+    font.date = datetime.datetime(2020, 1, 1)
+    glyph = add_glyph(font, "a")
+    path = GSPath()
+    path.closed = closed
+    path.nodes = [GSNode((x, y), nodetype=kind) for x, y, kind in nodes]
+    glyph.layers[0].paths.append(path)
+
+    filename = tmp_path / "quadratic.glyphs"
+    font.save(str(filename))
+    layer = GSFont(str(filename)).glyphs["a"].layers[0]
+    assert tuple(layer.paths[0].bounds) == (0, 0, 100, height)
+    assert tuple(layer.bounds) == (0, 0, 100, height)
+
+
 class GSNodeFromFileTest(GSObjectsTestCase):
     def setUp(self):
         super().setUp()
