@@ -1266,14 +1266,15 @@ class CustomParametersProxy(ListDictionaryProxy):
         return super().__contains__(item)
 
     def __setter__(self, items):
-        axes_params = [i for i in items if i.name == "Axes"]
-        for param in axes_params:
-            self._owner._set_axes_from_custom_parameter(param.value)
-
         # A parameter whose value is None is a placeholder that setValue
         # discarded; keep it out of the list so it is neither written back
         # out as 'value = None;' nor copied into the UFO lib.
-        params = [i for i in items if i.name != "Axes" and i.value is not None]
+        params = []
+        for param in items:
+            if param.name == "Axes" and isinstance(self._owner, GSFont):
+                self._owner._set_axes_from_custom_parameter(param.value)
+            elif param.value is not None:
+                params.append(param)
         super().__setter__(params)
 
     def __iter__(self):
