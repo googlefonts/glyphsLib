@@ -28,6 +28,7 @@ from io import StringIO
 from fontTools.misc.bezierTools import solveQuadratic
 from fontTools.misc.transform import Identity, Transform as Affine
 from fontTools.pens.basePen import AbstractPen
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.pointPen import (
     AbstractPointPen,
     PointToSegmentPen,
@@ -2486,6 +2487,14 @@ class GSPath(GSBase):
 
     @property
     def bounds(self):
+        node_types = {node.type for node in self.nodes}
+        if QCURVE in node_types or (self.closed and node_types == {OFFCURVE}):
+            # Drawing accounts for implied on-curve points between controls.
+            pen = BoundsPen(None)
+            self.draw(pen)
+            left, bottom, right, top = pen.bounds
+            return Rect(Point(left, bottom), Point(right - left, top - bottom))
+
         left, bottom, right, top = None, None, None, None
         for segment in self.segments:
             newLeft, newBottom, newRight, newTop = segment.bbox()
