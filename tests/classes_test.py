@@ -1978,6 +1978,25 @@ class GSNodeFromFileTest(GSObjectsTestCase):
         self.assertEqual(oldConnection, not self.node.smooth)
 
 
+@pytest.mark.parametrize("format_version", [2, 3])
+def test_axes_custom_parameter_scope(format_version):
+    font = generate_minimal_font(format_version)
+    font.date = None
+    font.customParameters["Axes"] = [{"Name": "Weight", "Tag": "wght"}]
+    font.instances.append(GSInstance())
+    axes_parameter = [{"Name": "Optical Size", "Tag": "opsz"}]
+    font.masters[0].customParameters["Axes"] = axes_parameter
+    font.masters[0].customParameters["note"] = "Keep this"
+    font.instances[0].customParameters["Axes"] = axes_parameter
+
+    loaded = glyphsLib.loads(glyphsLib.dumps(font))
+
+    assert [p.name for p in loaded.masters[0].customParameters] == ["note"]
+    assert loaded.masters[0].customParameters["note"] == "Keep this"
+    assert loaded.instances[0].customParameters["Axes"] == axes_parameter
+    assert [axis.axisTag for axis in loaded.axes] == ["wght"]
+
+
 class GSCustomParameterTest(unittest.TestCase):
     def test_plistValue_string(self):
         test_string = "Some Value"
