@@ -4901,6 +4901,10 @@ class GSFont(GSBase):
                 path = self.filepath
             else:
                 raise ValueError("No path provided and GSFont has no filepath")
+        if os.fsdecode(path).lower().endswith(".glyphspackage"):
+            raise ValueError(
+                "Saving .glyphspackage is unsupported. Use a .glyphs file."
+            )
         with open(path, "w", encoding="utf-8") as fp:
             w = Writer(fp, format_version=self.format_version)
             logger.info("Writing %r to .glyphs file", self)

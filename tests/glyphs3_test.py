@@ -43,6 +43,24 @@ def test_glyphspackage_load(datadir):
     assert glyphsLib.dumps(font1) == glyphsLib.dumps(font2)
 
 
+def test_glyphspackage_save(tmp_path):
+    font = GSFont()
+    package = tmp_path / "Font.glyphspackage"
+    with pytest.raises(ValueError, match="Use a .glyphs file"):
+        font.save(package)
+    assert not package.exists()
+
+    font.filepath = str(package)
+    package.mkdir()
+    with pytest.raises(ValueError, match="Use a .glyphs file"):
+        font.save()
+    assert not list(package.iterdir())
+
+    output = package.with_suffix(".glyphs")
+    font.save(output)
+    assert GSFont(output).familyName == font.familyName
+
+
 def test_glyphs3_alignment_zones(datadir):
     font = glyphsLib.load(str(datadir.join("GlyphsUnitTestSans3.glyphs")))
     master = font.masters[0]
