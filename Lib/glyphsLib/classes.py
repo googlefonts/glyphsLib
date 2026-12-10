@@ -48,7 +48,7 @@ from glyphsLib.types import (
     readIntlist,
 )
 from glyphsLib.util import designspace_min_max
-from glyphsLib.writer import Writer
+from glyphsLib.writer import Writer, dump_glyphspackage
 
 logger = logging.getLogger(__name__)
 
@@ -4740,12 +4740,13 @@ class GSFont(GSBase):
         "keyboardIncrement": 1,
     }
 
-    def _serialize_to_plist(self, writer):
+    def _serialize_to_plist(self, writer, *, package=False):
         writer.writeKeyValue(".appVersion", self.appVersion)
         if self.format_version > 2:
             writer.writeKeyValue(".formatVersion", self.format_version)
 
-        writer.writeObjectKeyValue(self, "DisplayStrings", "if_true")
+        if not package:
+            writer.writeObjectKeyValue(self, "DisplayStrings", "if_true")
 
         if writer.format_version == 3:
             writer.writeObjectKeyValue(self, "axes", "if_true")
@@ -4769,7 +4770,8 @@ class GSFont(GSBase):
         if self.features:
             writer.writeObjectKeyValue(self, "features")
         writer.writeKeyValue("fontMaster", self.masters)
-        writer.writeObjectKeyValue(self, "glyphs")
+        if not package:
+            writer.writeObjectKeyValue(self, "glyphs")
 
         if writer.format_version == 2:
             if self.grid != 1:
@@ -4896,15 +4898,16 @@ class GSFont(GSBase):
         return f'<{self.__class__.__name__} "{self.familyName}">'
 
     def save(self, path=None):
+        """Save to a .glyphs file or, for Glyphs 3, a new .glyphspackage directory."""
         if path is None:
             if self.filepath:
                 path = self.filepath
             else:
                 raise ValueError("No path provided and GSFont has no filepath")
-        if os.fsdecode(path).lower().endswith(".glyphspackage"):
-            raise ValueError(
-                "Saving .glyphspackage is unsupported. Use a .glyphs file."
-            )
+        path = os.fsdecode(path)
+        if path.lower().endswith(".glyphspackage"):
+            dump_glyphspackage(self, path)
+            return
         with open(path, "w", encoding="utf-8") as fp:
             w = Writer(fp, format_version=self.format_version)
             logger.info("Writing %r to .glyphs file", self)

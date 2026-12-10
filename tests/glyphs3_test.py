@@ -1,5 +1,7 @@
-import glyphsLib
+import openstep_plist
 import pytest
+
+import glyphsLib
 from glyphsLib.classes import GSFont, GSFontMaster, GSAlignmentZone, GSPath, GSComponent
 
 
@@ -43,22 +45,62 @@ def test_glyphspackage_load(datadir):
     assert glyphsLib.dumps(font1) == glyphsLib.dumps(font2)
 
 
-def test_glyphspackage_save(tmp_path):
+def test_glyphspackage_save(datadir, tmp_path):
+    source = str(datadir.join("GlyphsUnitTestSans3.glyphs"))
+    expected = glyphsLib.dumps(GSFont(source))
+    font = GSFont(source)
+    package = tmp_path / "Font.glyphspackage"
+    font.save(package)
+
+    def read_plist(name):
+        with (package / name).open(encoding="utf-8") as f:
+            return openstep_plist.load(f)
+
+    info = read_plist("fontinfo.plist")
+    assert "glyphs" not in info
+    assert "DisplayStrings" not in info
+    assert read_plist("UIState.plist")["displayStrings"] == font.DisplayStrings
+    assert read_plist("order.plist") == [glyph.name for glyph in font.glyphs]
+    for name, filename in [("A", "A_.glyph"), ("a", "a.glyph")]:
+        assert read_plist("glyphs/" + filename)["glyphname"] == name
+    saved = GSFont(package)
+    assert glyphsLib.dumps(saved) == expected
+    with pytest.raises(FileExistsError):
+        saved.save()
+    assert glyphsLib.dumps(GSFont(package)) == expected
+
+
+def test_glyphspackage_save_colliding_filenames(tmp_path):
+    font = GSFont()
+    font.format_version = 3
+    for name in [".notdef", "_notdef"]:
+        font.glyphs.append(glyphsLib.GSGlyph(name))
+    package = tmp_path / "Collision.glyphspackage"
+    font.save(package)
+    assert [glyph.name for glyph in GSFont(package).glyphs] == [".notdef", "_notdef"]
+
+
+def test_glyphspackage_save_failure(tmp_path, monkeypatch):
+    font = GSFont()
+    font.format_version = 3
+    font.glyphs.append(glyphsLib.GSGlyph("a"))
+    package = tmp_path / "Font.glyphspackage"
+
+    def fail(self, writer):
+        raise ValueError("glyph serialization failed")
+
+    monkeypatch.setattr(glyphsLib.GSGlyph, "_serialize_to_plist", fail)
+    with pytest.raises(ValueError, match="glyph serialization failed"):
+        font.save(package)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_glyphspackage_requires_format_3(tmp_path):
     font = GSFont()
     package = tmp_path / "Font.glyphspackage"
-    with pytest.raises(ValueError, match="Use a .glyphs file"):
+    with pytest.raises(ValueError, match="format version 3"):
         font.save(package)
     assert not package.exists()
-
-    font.filepath = str(package)
-    package.mkdir()
-    with pytest.raises(ValueError, match="Use a .glyphs file"):
-        font.save()
-    assert not list(package.iterdir())
-
-    output = package.with_suffix(".glyphs")
-    font.save(output)
-    assert GSFont(output).familyName == font.familyName
 
 
 def test_glyphs3_alignment_zones(datadir):

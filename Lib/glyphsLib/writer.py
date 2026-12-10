@@ -19,6 +19,10 @@ import logging
 import datetime
 from collections import OrderedDict
 from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from fontTools.ufoLib.filenames import userNameToFileName
 
 """
     Usage
@@ -187,6 +191,45 @@ def dump(obj, fp):
     if hasattr(obj, "format_version"):
         writer.format_version = obj.format_version
     writer.write(obj)
+
+
+def dump_glyphspackage(font, path):
+    """Write a Glyphs 3 font to a new package directory."""
+    if font.format_version != 3:
+        raise ValueError("Saving a .glyphspackage requires format version 3")
+    path = Path(path)
+
+    def write_value(file_path, value):
+        with file_path.open("x", encoding="utf-8") as fp:
+            Writer(fp, format_version=3).writeValue(value)
+            fp.write("\n")
+
+    # Build the complete package before making it visible at the requested path.
+    with TemporaryDirectory(dir=path.parent) as directory:
+        package = Path(directory) / "package"
+        glyph_dir = package / "glyphs"
+        glyph_dir.mkdir(parents=True)
+        with (package / "fontinfo.plist").open("w", encoding="utf-8") as fp:
+            fp.write("{\n")
+            font._serialize_to_plist(Writer(fp, format_version=3), package=True)
+            fp.write("}\n")
+
+        names = []
+        filenames = set()
+        for glyph in font.glyphs:
+            filename = userNameToFileName(glyph.name, filenames, suffix=".glyph")
+            write_value(glyph_dir / filename, glyph)
+            filenames.add(filename.lower())
+            names.append(glyph.name)
+        write_value(package / "order.plist", names)
+        if font.DisplayStrings:
+            write_value(
+                package / "UIState.plist", {"displayStrings": font.DisplayStrings}
+            )
+
+        if path.exists() or path.is_symlink():
+            raise FileExistsError(f"Package destination already exists: {path}")
+        package.rename(path)
 
 
 def dumps(obj):
