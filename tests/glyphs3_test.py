@@ -64,10 +64,40 @@ def test_glyphspackage_save(datadir, tmp_path):
     for name, filename in [("A", "A_.glyph"), ("a", "a.glyph")]:
         assert read_plist("glyphs/" + filename)["glyphname"] == name
     saved = GSFont(package)
-    assert glyphsLib.dumps(saved) == expected
-    with pytest.raises(FileExistsError):
-        saved.save()
     assert glyphsLib.dumps(GSFont(package)) == expected
+    with pytest.raises(FileExistsError):
+        saved.save(package)
+    saved.save()
+    assert glyphsLib.dumps(GSFont(package)) == expected
+
+
+def test_glyphspackage_update_and_save_as(tmp_path):
+    font = GSFont()
+    font.format_version = 3
+    font.glyphs.append(glyphsLib.GSGlyph("old"))
+    font.DisplayStrings = ["old"]
+    package = tmp_path / "Existing.glyphspackage"
+    font.save(package)
+    (package / "notes.txt").write_text("notes")
+    (package / "glyphs" / "notes.txt").write_text("glyph notes")
+    (package / "UIState.plist").write_text("{displayStrings = (old); custom = yes;}")
+
+    saved = GSFont(package)
+    del saved.glyphs["old"]
+    saved.glyphs.append(glyphsLib.GSGlyph("new"))
+    saved.DisplayStrings = []
+    saved.save()
+    assert [glyph.name for glyph in GSFont(package).glyphs] == ["new"]
+    assert (package / "notes.txt").read_text() == "notes"
+    assert (package / "glyphs" / "notes.txt").read_text() == "glyph notes"
+    with (package / "UIState.plist").open() as fp:
+        assert openstep_plist.load(fp) == {"custom": "yes"}
+
+    with pytest.raises(FileExistsError):
+        font.save(package)
+    font.save(package, overwrite=True)
+    assert [glyph.name for glyph in GSFont(package).glyphs] == ["old"]
+    assert not (package / "notes.txt").exists()
 
 
 def test_glyphspackage_save_colliding_filenames(tmp_path):
@@ -89,10 +119,15 @@ def test_glyphspackage_save_failure(tmp_path, monkeypatch):
     def fail(self, writer):
         raise ValueError("glyph serialization failed")
 
+    existing = tmp_path / "Existing.glyphspackage"
+    font.save(existing)
     monkeypatch.setattr(glyphsLib.GSGlyph, "_serialize_to_plist", fail)
     with pytest.raises(ValueError, match="glyph serialization failed"):
         font.save(package)
-    assert list(tmp_path.iterdir()) == []
+    with pytest.raises(ValueError, match="glyph serialization failed"):
+        font.save(existing, overwrite=True)
+    assert list(tmp_path.iterdir()) == [existing]
+    assert [glyph.name for glyph in GSFont(existing).glyphs] == ["a"]
 
 
 def test_glyphspackage_requires_format_3(tmp_path):

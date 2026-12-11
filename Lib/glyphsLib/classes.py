@@ -4897,8 +4897,13 @@ class GSFont(GSBase):
     def __repr__(self):
         return f'<{self.__class__.__name__} "{self.familyName}">'
 
-    def save(self, path=None):
-        """Save to a .glyphs file or, for Glyphs 3, a new .glyphspackage directory."""
+    def save(self, path=None, *, overwrite=False):
+        """Save a .glyphs file or a Glyphs 3 .glyphspackage.
+
+        Saving a package without a path updates it in place. With an explicit
+        path, pass overwrite=True to replace an existing package.
+        """
+        in_place = path is None
         if path is None:
             if self.filepath:
                 path = self.filepath
@@ -4906,7 +4911,8 @@ class GSFont(GSBase):
                 raise ValueError("No path provided and GSFont has no filepath")
         path = os.fsdecode(path)
         if path.lower().endswith(".glyphspackage"):
-            dump_glyphspackage(self, path)
+            dump_glyphspackage(self, path, in_place=in_place, overwrite=overwrite)
+            self.filepath = path
             return
         with open(path, "w", encoding="utf-8") as fp:
             w = Writer(fp, format_version=self.format_version)

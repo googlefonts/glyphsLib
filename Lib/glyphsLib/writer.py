@@ -17,10 +17,12 @@ import glyphsLib.classes
 from glyphsLib.types import floatToString5
 import logging
 import datetime
+import shutil
+import openstep_plist
 from collections import OrderedDict
 from io import StringIO
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 
 from fontTools.ufoLib.filenames import userNameToFileName
 
@@ -193,11 +195,56 @@ def dump(obj, fp):
     writer.write(obj)
 
 
-def dump_glyphspackage(font, path):
-    """Write a Glyphs 3 font to a new package directory."""
+def _copy_package_extras(path, package):
+    def ignore_generated_files(directory, names):
+        directory = Path(directory)
+        if directory == path:
+            return {"fontinfo.plist", "UIState.plist", "order.plist"}
+        if directory == path / "glyphs":
+            return {name for name in names if name.endswith(".glyph")}
+        return set()
+
+    ui_state = {}
+    if (path / "glyphs").is_symlink():
+        raise ValueError("Cannot update a symlinked glyphs directory")
+    shutil.copytree(path, package, symlinks=True, ignore=ignore_generated_files)
+    if (path / "UIState.plist").exists():
+        with (path / "UIState.plist").open(encoding="utf-8") as fp:
+            ui_state = openstep_plist.load(fp, use_numbers=True)
+        ui_state.pop("displayStrings", None)
+    return ui_state
+
+
+def _replace_package(package, path):
+    # Keep the backup outside the staging directory until installation succeeds.
+    backup_dir = Path(mkdtemp(dir=path.parent))
+    backup = backup_dir / path.name
+    try:
+        path.rename(backup)
+    except OSError:
+        backup_dir.rmdir()
+        raise
+    try:
+        package.rename(path)
+    except OSError:
+        backup.rename(path)
+        backup_dir.rmdir()
+        raise
+    shutil.rmtree(backup_dir)
+
+
+def dump_glyphspackage(font, path, *, in_place=False, overwrite=False):
+    """Write a Glyphs 3 font as a package directory."""
     if font.format_version != 3:
         raise ValueError("Saving a .glyphspackage requires format version 3")
     path = Path(path)
+
+    exists = path.exists() or path.is_symlink()
+    if exists:
+        if not (in_place or overwrite):
+            raise FileExistsError(f"Package destination already exists: {path}")
+        if path.is_symlink() or not (path / "fontinfo.plist").is_file():
+            raise ValueError(f"Expected a Glyphs package directory: {path}")
 
     def write_value(file_path, value):
         with file_path.open("x", encoding="utf-8") as fp:
@@ -208,7 +255,8 @@ def dump_glyphspackage(font, path):
     with TemporaryDirectory(dir=path.parent) as directory:
         package = Path(directory) / "package"
         glyph_dir = package / "glyphs"
-        glyph_dir.mkdir(parents=True)
+        ui_state = _copy_package_extras(path, package) if in_place and exists else {}
+        glyph_dir.mkdir(parents=True, exist_ok=True)
         with (package / "fontinfo.plist").open("w", encoding="utf-8") as fp:
             fp.write("{\n")
             font._serialize_to_plist(Writer(fp, format_version=3), package=True)
@@ -223,13 +271,17 @@ def dump_glyphspackage(font, path):
             names.append(glyph.name)
         write_value(package / "order.plist", names)
         if font.DisplayStrings:
-            write_value(
-                package / "UIState.plist", {"displayStrings": font.DisplayStrings}
-            )
+            ui_state["displayStrings"] = font.DisplayStrings
+        if ui_state:
+            write_value(package / "UIState.plist", ui_state)
 
-        if path.exists() or path.is_symlink():
-            raise FileExistsError(f"Package destination already exists: {path}")
-        package.rename(path)
+        if not exists:
+            if path.exists() or path.is_symlink():
+                raise FileExistsError(f"Package destination already exists: {path}")
+            package.rename(path)
+            return
+
+        _replace_package(package, path)
 
 
 def dumps(obj):
