@@ -1,5 +1,7 @@
-import glyphsLib
+import openstep_plist
 import pytest
+
+import glyphsLib
 from glyphsLib.classes import GSFont, GSFontMaster, GSAlignmentZone, GSPath, GSComponent
 
 
@@ -41,6 +43,99 @@ def test_glyphspackage_load(datadir):
     font2 = GSFont(str(datadir.join("GlyphsUnitTestSans3.glyphspackage")))
     assert [glyph.name for glyph in font2.glyphs] == expected
     assert glyphsLib.dumps(font1) == glyphsLib.dumps(font2)
+
+
+def test_glyphspackage_save(datadir, tmp_path):
+    source = str(datadir.join("GlyphsUnitTestSans3.glyphs"))
+    expected = glyphsLib.dumps(GSFont(source))
+    font = GSFont(source)
+    package = tmp_path / "Font.glyphspackage"
+    font.save(package)
+
+    def read_plist(name):
+        with (package / name).open(encoding="utf-8") as f:
+            return openstep_plist.load(f)
+
+    info = read_plist("fontinfo.plist")
+    assert "glyphs" not in info
+    assert "DisplayStrings" not in info
+    assert read_plist("UIState.plist")["displayStrings"] == font.DisplayStrings
+    assert read_plist("order.plist") == [glyph.name for glyph in font.glyphs]
+    for name, filename in [("A", "A_.glyph"), ("a", "a.glyph")]:
+        assert read_plist("glyphs/" + filename)["glyphname"] == name
+    saved = GSFont(package)
+    assert glyphsLib.dumps(GSFont(package)) == expected
+    with pytest.raises(FileExistsError):
+        saved.save(package)
+    saved.save()
+    assert glyphsLib.dumps(GSFont(package)) == expected
+
+
+def test_glyphspackage_update_and_save_as(tmp_path):
+    font = GSFont()
+    font.format_version = 3
+    font.glyphs.append(glyphsLib.GSGlyph("old"))
+    font.DisplayStrings = ["old"]
+    package = tmp_path / "Existing.glyphspackage"
+    font.save(package)
+    (package / "notes.txt").write_text("notes")
+    (package / "glyphs" / "notes.txt").write_text("glyph notes")
+    (package / "UIState.plist").write_text("{displayStrings = (old); custom = yes;}")
+
+    saved = GSFont(package)
+    del saved.glyphs["old"]
+    saved.glyphs.append(glyphsLib.GSGlyph("new"))
+    saved.DisplayStrings = []
+    saved.save()
+    assert [glyph.name for glyph in GSFont(package).glyphs] == ["new"]
+    assert (package / "notes.txt").read_text() == "notes"
+    assert (package / "glyphs" / "notes.txt").read_text() == "glyph notes"
+    with (package / "UIState.plist").open() as fp:
+        assert openstep_plist.load(fp) == {"custom": "yes"}
+
+    with pytest.raises(FileExistsError):
+        font.save(package)
+    font.save(package, overwrite=True)
+    assert [glyph.name for glyph in GSFont(package).glyphs] == ["old"]
+    assert not (package / "notes.txt").exists()
+
+
+def test_glyphspackage_save_colliding_filenames(tmp_path):
+    font = GSFont()
+    font.format_version = 3
+    for name in [".notdef", "_notdef"]:
+        font.glyphs.append(glyphsLib.GSGlyph(name))
+    package = tmp_path / "Collision.glyphspackage"
+    font.save(package)
+    assert [glyph.name for glyph in GSFont(package).glyphs] == [".notdef", "_notdef"]
+
+
+def test_glyphspackage_save_failure(tmp_path, monkeypatch):
+    font = GSFont()
+    font.format_version = 3
+    font.glyphs.append(glyphsLib.GSGlyph("a"))
+    package = tmp_path / "Font.glyphspackage"
+
+    def fail(self, writer):
+        raise ValueError("glyph serialization failed")
+
+    existing = tmp_path / "Existing.glyphspackage"
+    font.save(existing)
+    monkeypatch.setattr(glyphsLib.GSGlyph, "_serialize_to_plist", fail)
+    with pytest.raises(ValueError, match="glyph serialization failed"):
+        font.save(package)
+    with pytest.raises(ValueError, match="glyph serialization failed"):
+        font.save(existing, overwrite=True)
+    assert list(tmp_path.iterdir()) == [existing]
+    assert [glyph.name for glyph in GSFont(existing).glyphs] == ["a"]
+
+
+def test_glyphspackage_requires_format_3(tmp_path):
+    font = GSFont()
+    package = tmp_path / "Font.glyphspackage"
+    with pytest.raises(ValueError, match="format version 3"):
+        font.save(package)
+    assert not package.exists()
 
 
 def test_glyphs3_alignment_zones(datadir):
