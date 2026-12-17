@@ -28,6 +28,7 @@ from io import StringIO
 from fontTools.misc.bezierTools import solveQuadratic
 from fontTools.misc.transform import Identity, Transform as Affine
 from fontTools.pens.basePen import AbstractPen
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.pointPen import (
     AbstractPointPen,
     PointToSegmentPen,
@@ -2916,6 +2917,17 @@ class _GSTransformable(GSBase):
         self._invalidateTransformCache()
 
 
+class _LayerGlyphSet:
+    """Look up only the layers needed to draw a component and its children."""
+
+    def __init__(self, layer):
+        self.glyphs = layer.parent.parent.glyphs
+        self.layer_id = layer.layerId
+
+    def __getitem__(self, name):
+        return self.glyphs[name].layers[self.layer_id]
+
+
 class GSComponent(_GSTransformable):
     def _serialize_to_plist(self, writer):
         # NOTE: The fields should come in alphabetical order.
@@ -3003,32 +3015,17 @@ class GSComponent(_GSTransformable):
         return self.parent.parent.parent.glyphs[self.name].layers[self.parent.layerId]
 
     def applyTransformation(self, x, y):
-        x *= self.scale[0]
-        y *= self.scale[1]
-        x += self.position.x
-        y += self.position.y
-        # TODO:
-        # Integrate rotation
-        return x, y
+        return Affine(*self.transform).transformPoint((x, y))
 
     @property
     def bounds(self):
-        bounds = self.layer.bounds
-        if bounds is not None:
-            left, bottom, width, height = self.layer.bounds
-            right = left + width
-            top = bottom + height
-
-            left, bottom = self.applyTransformation(left, bottom)
-            right, top = self.applyTransformation(right, top)
-
-            if (
-                left is not None
-                and bottom is not None
-                and right is not None
-                and top is not None
-            ):
-                return Rect(Point(left, bottom), Point(right - left, top - bottom))
+        # Transform the outlines, since a rotated or skewed bounding box
+        # need not be tight around the transformed geometry.
+        pen = BoundsPen(_LayerGlyphSet(self.parent))
+        self.draw(pen)
+        if pen.bounds is not None:
+            left, bottom, right, top = pen.bounds
+            return Rect(Point(left, bottom), Point(right - left, top - bottom))
 
     # smartComponentValues = property(
     #     lambda self: self.piece,

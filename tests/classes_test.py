@@ -1674,6 +1674,24 @@ class GSComponentFromFileTest(GSObjectsTestCase):
         self.assertEqual(bounds.size.width, 289)
         self.assertEqual(bounds.size.height, 490)
 
+    def test_skewed_component_bounds(self):
+        triangle = GSPath()
+        triangle.nodes = [GSNode((0, 0)), GSNode((100, 0)), GSNode((0, 50))]
+        self.component.layer.paths = [triangle]
+        self.component.transform = (1, 0, 1, 1, 10, -20)
+
+        self.assertEqual(self.component.applyTransformation(0, 50), (60, 30))
+        # The upper right corner of the original bounds is outside the triangle.
+        self.assertEqual(tuple(self.component.bounds), (10, -20, 100, 50))
+
+    def test_rotated_nested_component_bounds(self):
+        self.layer.components = [self.component]
+        self.component.position = Point(20, 30)
+        outer = GSComponent("adieresis", transform=(-1, 0, 0, -1, 500, 700))
+        self.font.glyphs["dieresis"].layers[0].components.append(outer)
+
+        self.assertEqual(tuple(outer.bounds), (111, 190, 289, 490))
+
     def test_moreBounds(self):
         self.component.scale = 1.1
         bounds = self.component.bounds
