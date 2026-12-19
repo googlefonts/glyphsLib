@@ -1991,10 +1991,13 @@ def test_axes_custom_parameter_scope(format_version):
 
     loaded = glyphsLib.loads(glyphsLib.dumps(font))
 
-    assert [p.name for p in loaded.masters[0].customParameters] == ["note"]
-    assert loaded.masters[0].customParameters["note"] == "Keep this"
-    assert loaded.instances[0].customParameters["Axes"] == axes_parameter
-    assert [axis.axisTag for axis in loaded.axes] == ["wght"]
+    for parsed in (loaded, glyphsLib.loads(glyphsLib.dumps(loaded))):
+        params = parsed.masters[0].customParameters
+        assert [p.name for p in params] == ["Axes", "note"]
+        assert params["Axes"] == axes_parameter
+        assert params["note"] == "Keep this"
+        assert parsed.instances[0].customParameters["Axes"] == axes_parameter
+        assert [axis.axisTag for axis in parsed.axes] == ["wght"]
 
 
 class GSCustomParameterTest(unittest.TestCase):

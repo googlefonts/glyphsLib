@@ -1271,8 +1271,7 @@ class CustomParametersProxy(ListDictionaryProxy):
         # out as 'value = None;' nor copied into the UFO lib.
         params = []
         for param in items:
-            if param.name == "Axes" and isinstance(self._owner, GSFontMaster):
-                continue
+            # Only the font interprets Axes. Other owners preserve it as metadata.
             if param.name == "Axes" and isinstance(self._owner, GSFont):
                 self._owner._set_axes_from_custom_parameter(param.value)
             elif param.value is not None:
