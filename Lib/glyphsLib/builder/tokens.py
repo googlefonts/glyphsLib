@@ -218,8 +218,8 @@ class TokenExpander:
         r"^\s*(" + "|".join(gsglyph_predicate_objects) + r"\b)"
     )
     comparators_re = (
-        r"(?i)\s*(beginswith|contains|endswith|like|matches|==?|>=|"
-        r"=>|<=|=<|!=|<>|>|<|between|in)\s*"
+        r"(?i)\s*(beginswith|contains|endswith|like|matches|=>|=<|==?|"
+        r">=|<=|!=|<>|>|<|between|in)\s*"
     )
 
     def _parse_glyph_predicate_to_array(self):

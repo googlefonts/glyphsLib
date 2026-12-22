@@ -112,6 +112,8 @@ expander = TokenExpander(TESTFONT, master)
         ('$[unicode beginswith "0041"]', "A", False),  # beginswith, endswith, contains
         ('$[note contains "love it"]', "A.sc", False),  # glyph note
         ("$[countOfUnicodes > 1]", "space", False),
+        ("$[countOfUnicodes => 2]", "space", False),
+        ('$[countOfUnicodes =< 0 and name like "A*"]', "A.sc", False),
         ("$[countOfLayers > 2]", "C D E F G H space", False),
         ('$[subCategory like "Arrow"]', "Sacute", False),
         # ('$[hasHints == 0]', "", False), # boolean: false, no, 0 versus true, yes, 1
