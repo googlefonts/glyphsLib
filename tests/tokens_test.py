@@ -129,6 +129,17 @@ expander = TokenExpander(TESTFONT, master)
             "C",
             False,
         ),  # connect multiple conditions with ORor AND
+        # AND binds tighter than OR
+        (
+            '$[script == "latin" and name == "A" or name == "space"]',
+            "A space",
+            False,
+        ),
+        (
+            '$[name == "A" && script == "latin" || name == "D" && name == "E"]',
+            "A",
+            False,
+        ),
         # ('$[hasTrueTypeHints == false]', "", False),
         # ('$[hasAlignedWidth == true]', "", False),
         # ('$[hasPostScriptHints == true]', "", False),

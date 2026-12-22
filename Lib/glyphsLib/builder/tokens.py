@@ -223,6 +223,20 @@ class TokenExpander:
     )
 
     def _parse_glyph_predicate_to_array(self):
+        # AND binds tighter than OR, as in NSPredicate, which Glyphs uses
+        glyphs = OrderedDict.fromkeys(self._parse_and_predicates())
+        while self._parse_connective(r"or|\|\|"):
+            glyphs.update(OrderedDict.fromkeys(self._parse_and_predicates()))
+        return list(glyphs)
+
+    def _parse_and_predicates(self):
+        glyphs = self._parse_comparison()
+        while self._parse_connective(r"and|&&"):
+            others = set(self._parse_comparison())
+            glyphs = [g for g in glyphs if g in others]
+        return glyphs
+
+    def _parse_comparison(self):
         invert = self._parse_optional_not()
         # Handle 'value in property' by flipping to 'property contains value'
         if re.match(self.gsglyph_predicate_object_re, self.glyph_predicate):
@@ -241,7 +255,7 @@ class TokenExpander:
         else:
             self._parse_object()  # will raise with proper error
 
-        glyphs = OrderedDict({})
+        glyphs = []
         for g in self.font.glyphs:
             if not g.export:
                 continue
@@ -250,18 +264,8 @@ class TokenExpander:
             if invert:
                 truth = not truth
             if truth:
-                glyphs[g.name] = None
-
-        compound = self._parse_compound()
-        if compound:
-            if compound == "OR":
-                for g2 in self._parse_glyph_predicate_to_array():
-                    glyphs[g2] = None
-            else:  # AND
-                otherset = set(self._parse_glyph_predicate_to_array())
-                return [g for g in glyphs.keys() if g in otherset]
-
-        return list(glyphs.keys())
+                glyphs.append(g.name)
+        return glyphs
 
     def _parse_optional_not(self):
         m = re.match(r"(?i)^\s*(not|!)\s+", self.glyph_predicate)
@@ -392,18 +396,11 @@ class TokenExpander:
     def _compare(self, got, comparator, expected):
         return self.apply_comparators[comparator](got, expected)
 
-    def _parse_compound(self):
-        m = re.match(r"(?i)\s*(and|&&)", self.glyph_predicate)
+    def _parse_connective(self, pattern):
+        m = re.match(r"(?i)\s*(%s)" % pattern, self.glyph_predicate)
         if m:
             self.glyph_predicate = self.glyph_predicate[len(m[0]) :]
-            return "AND"
-
-        m = re.match(r"(?i)\s*(or|\|\|)", self.glyph_predicate)
-        if m:
-            self.glyph_predicate = self.glyph_predicate[len(m[0]) :]
-            return "OR"
-
-        return False
+        return bool(m)
 
 
 class PassThruExpander:
