@@ -392,8 +392,11 @@ class TokenExpander:
         "between": lambda got, exp: got >= exp[0] and got <= exp[1],
         "in": lambda got, exp: got in exp,
     }
+    string_comparators = {"beginswith", "contains", "endswith", "like", "matches"}
 
     def _compare(self, got, comparator, expected):
+        if got is None and comparator in self.string_comparators:
+            return False  # an unset property doesn't match any string
         return self.apply_comparators[comparator](got, expected)
 
     def _parse_connective(self, pattern):

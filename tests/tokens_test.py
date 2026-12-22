@@ -140,6 +140,13 @@ expander = TokenExpander(TESTFONT, master)
             "A",
             False,
         ),
+        # An unset property doesn't match any string
+        ('$[subCategory beginswith "N"]', "", False),
+        ('$[subCategory endswith "e"]', "", False),
+        ('$[subCategory contains "on"]', "", False),
+        ('$[subCategory like "N*"]', "", False),
+        ('$[subCategory matches "N.*"]', "", False),
+        ('$[name like "A*" and not subCategory like "N*"]', "A A.sc", False),
         # ('$[hasTrueTypeHints == false]', "", False),
         # ('$[hasAlignedWidth == true]', "", False),
         # ('$[hasPostScriptHints == true]', "", False),
