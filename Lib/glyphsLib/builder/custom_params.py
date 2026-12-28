@@ -1213,6 +1213,18 @@ class RenameGlyphsParamHandler(AbstractParamHandler):
                     component.baseGlyph, component.baseGlyph
                 )
 
+        if new_names:
+            if ufo.kerning:
+                remapped = {
+                    (new_names.get(left, left), new_names.get(right, right)): value
+                    for (left, right), value in ufo.kerning.items()
+                }
+                ufo.kerning.clear()
+                ufo.kerning.update(remapped)
+            for group_name, members in ufo.groups.items():
+                if group_name.startswith(("public.kern1.", "public.kern2.")):
+                    ufo.groups[group_name] = [new_names.get(g, g) for g in members]
+
     def to_glyphs(self, glyphs, ufo):
         # The 'Reencode Glyphs' parameter only applies to instances, which
         # are not meant to be roundtripped. No need to handle it here.
