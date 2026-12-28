@@ -367,6 +367,43 @@ def test_rename_glyphs_components():
     assert components("bb") == []
 
 
+def test_rename_glyphs_kerning():
+    import ufoLib2
+    from glyphsLib.builder.instances import apply_instance_data_to_ufo
+
+    font = glyphsLib.GSFont(os.path.join(DATA, "RenameGlyphsTest.glyphs"))
+    instance = font.instances[1]
+    instance.customParameters["Rename Glyphs"] = ["a.sc=a", "b=c", "d=b"]
+    designspace = glyphsLib.to_designspace(font, ufo_module=ufoLib2)
+
+    ufo = ufoLib2.Font()
+    for name in ["a", "a.sc", "b", "c", "d", "x"]:
+        ufo.newGlyph(name)
+    ufo.groups["public.kern1.A"] = ["a", "a.sc", "x"]
+    ufo.groups["public.kern2.B"] = ["b", "c", "d"]
+    ufo.groups["public.other"] = ["a", "b"]
+    ufo.kerning[("a", "b")] = -10
+    ufo.kerning[("b", "c")] = -20
+    ufo.kerning[("c", "d")] = -30
+    ufo.kerning[("public.kern1.A", "a")] = -40
+    ufo.kerning[("x", "public.kern2.B")] = -50
+
+    apply_instance_data_to_ufo(ufo, designspace.instances[1], designspace)
+
+    assert dict(ufo.kerning) == {
+        ("a.sc", "c"): -10,
+        ("c", "d"): -20,
+        ("d", "b"): -30,
+        ("public.kern1.A", "a.sc"): -40,
+        ("x", "public.kern2.B"): -50,
+    }
+    assert dict(ufo.groups) == {
+        "public.kern1.A": ["a.sc", "a", "x"],
+        "public.kern2.B": ["c", "d", "b"],
+        "public.other": ["a", "b"],
+    }
+
+
 def test_static_instance_drops_bracket_glyphs():
     # https://github.com/googlefonts/fontmake/issues/629
     # before ufo2ft 3.7 the instantiator only works with ufoLib2
