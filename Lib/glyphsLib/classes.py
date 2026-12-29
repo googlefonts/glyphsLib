@@ -1934,6 +1934,7 @@ class GSFontMaster(GSBase):
         metricLabels = [x.type for x in metrics]
         if metricname not in metricLabels:
             self.font.metrics.append(GSMetric(type=metricname))
+            metricLabels.append(metricname)
         metricIndex = metricLabels.index(metricname)
         while metricIndex > len(self.metrics) - 1:
             # Pad array with ... zeroes?
