@@ -1788,6 +1788,32 @@ class GSPathFromFileTest(GSObjectsTestCase):
         n.position = (20, 20)
         self.assertEqual(n.position.x, 20)
 
+    def test_node_clone_userData(self):
+        n = GSNode((10, 20), CURVE, smooth=True)
+        n.userData["co.uk.corvelsoftware.Dotter"] = {"forced": 1}
+
+        cloned = n.clone()
+        self.assertEqual(cloned.userData["co.uk.corvelsoftware.Dotter"], {"forced": 1})
+
+        # Mutating the original must not affect the clone.
+        n.userData["co.uk.corvelsoftware.Dotter"]["forced"] = 2
+        n.userData["extra"] = "value"
+        self.assertEqual(cloned.userData["co.uk.corvelsoftware.Dotter"], {"forced": 1})
+        self.assertNotIn("extra", cloned.userData)
+
+        # Nodes without userData keep _userData as None.
+        plain = GSNode((0, 0), LINE)
+        self.assertIsNone(plain.clone()._userData)
+
+        # Cloning a path preserves node userData.
+        path = GSPath()
+        path.nodes = [n]
+        cloned_path = path.clone()
+        self.assertEqual(
+            cloned_path.nodes[0].userData["co.uk.corvelsoftware.Dotter"],
+            {"forced": 2},
+        )
+
     # TODO: GSPath.closed
 
     # bezierPath?
