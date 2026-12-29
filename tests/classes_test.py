@@ -860,6 +860,23 @@ class GSFontMasterFromFileTest(GSObjectsTestCase):
         self.assertEqual(master.descender, -200)
         self.assertEqual(master.italicAngle, -12.5)
 
+    def test_set_metric_appends_missing_label(self):
+        font = GSFont()
+        master = GSFontMaster()
+        font.masters.append(master)
+        font.metrics = [m for m in font.metrics if m.type != "italic angle"]
+
+        master.italicAngle = -10
+        self.assertEqual(master.italicAngle, -10)
+        self.assertEqual(font.metrics[-1].type, "italic angle")
+
+        # Also works when font.metrics starts completely empty.
+        font.metrics = []
+        master.metrics = []
+        master.ascender = 750
+        self.assertEqual(master.ascender, 750)
+        self.assertEqual([m.type for m in font.metrics], ["ascender"])
+
     def test_quoted_metric_values(self):
         # Same, for the Glyphs 3 "metricValues" spelling.
         font = glyphsLib.loads("""{
