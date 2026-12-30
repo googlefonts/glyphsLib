@@ -312,11 +312,12 @@ def to_glyphs_instances(self):  # noqa: C901
             instance.active = True
 
         instance.name = ufo_instance.styleName
+        design_location = ufo_instance.getFullDesignLocation(self.designspace)
 
         for axis_def in get_axis_definitions(self.font):
             design_loc = None
             try:
-                design_loc = ufo_instance.location[axis_def.name]
+                design_loc = design_location[axis_def.name]
                 axis_def.set_design_loc(instance, design_loc)
             except KeyError:
                 # The location does not have this axis?

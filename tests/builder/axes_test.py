@@ -625,6 +625,26 @@ def test_axis_mapping(ufo_module):
     assert font.customParameters["Axis Mappings"] == axis_mappings
 
 
+@pytest.mark.parametrize(
+    "location",
+    [
+        {"userLocation": {"Weight": 700}},
+        {"designLocation": {"Weight": 75}},
+    ],
+)
+def test_to_glyphs_instance_location_uses_axis_mapping(ufo_module, location):
+    doc = _make_designspace_with_axes([("wght", "Weight")], ufo_module)
+    axis = doc.axes[0]
+    axis.minimum, axis.default, axis.maximum = 100, 100, 900
+    axis.map = [(100, 0), (900, 100)]
+    doc.addInstanceDescriptor(styleName="Bold", **location)
+
+    instance = to_glyphs(doc).instances[0]
+
+    assert instance.weightValue == 75
+    assert instance.weight == "Bold"
+
+
 def test_axis_with_no_mapping_does_not_error_in_roundtrip(ufo_module):
     """Tests that a custom axis without a mapping and without sources on its
     extremes does not generate an error during roundtrip. Also tests that
