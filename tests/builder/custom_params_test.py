@@ -251,6 +251,31 @@ class SetCustomParamsTestBase(object):
         self.assertEqual(rec3["rangeMaxPPEM"], 65535)
         self.assertEqual(rec3["rangeGaspBehavior"], [0, 1, 2, 3])
 
+    def test_gasp_table_roundtrip(self):
+        self.ufo.info.openTypeGaspRangeRecords = [
+            {"rangeMaxPPEM": 8, "rangeGaspBehavior": [1, 3]}
+        ]
+        font = glyphsLib.to_glyphs([self.ufo])
+        self.assertEqual(font.customParameters["GASP Table"], {"8": 10})
+
+        # A stale Glyphs 3 alias would override edits to the Glyphs 2 parameter.
+        for owner in (font, *font.masters):
+            owner.customParameters["GASP Table"] = {"8": 9}
+        ufo = to_ufos(font, ufo_module=self.ufo_module)[0]
+        record = ufo.info.openTypeGaspRangeRecords[0]
+        self.assertEqual(record["rangeGaspBehavior"], [0, 3])
+        for owner in (font, *font.masters):
+            self.assertIsNone(owner.customParameters["gasp Table"])
+
+    def test_gasp_table_both_spellings(self):
+        self.font.customParameters["GASP Table"] = {"8": 10}
+        self.font.customParameters["gasp Table"] = {"8": 9}
+        self.set_custom_params()
+        record = self.ufo.info.openTypeGaspRangeRecords[0]
+        self.assertEqual(record["rangeGaspBehavior"], [0, 3])
+        self.assertNotIn(FONT_CUSTOM_PARAM_PREFIX + "GASP Table", self.ufo.lib)
+        self.assertNotIn(FONT_CUSTOM_PARAM_PREFIX + "gasp Table", self.ufo.lib)
+
     def test_family_alignment_zones(self):
         # Glyphs 2 files store "{pos, size}" strings, Glyphs 3 files dicts.
         for zones in (
