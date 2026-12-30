@@ -62,6 +62,22 @@ def normalized_location(layer, base_layer):
     return loc
 
 
+def unique_locations(smart_layers):
+    """Drop layers that repeat the location of an earlier layer.
+
+    A smart glyph can have several layers with the same pole mapping. Glyphs.app
+    uses the first one it finds at each location:
+    https://github.com/googlefonts/glyphsLib/issues/927
+    """
+    result = {}
+    for smart_layer in smart_layers:
+        location = normalized_location(smart_layer, smart_layers[0])
+        # An axis at its default is the same as an axis that is left out
+        key = frozenset((name, value) for name, value in location.items() if value)
+        result.setdefault(key, smart_layer)
+    return list(result.values())
+
+
 def variation_model(glyph, smart_layers, layer):
     master_locations = [normalized_location(l, smart_layers[0]) for l in smart_layers]
     axis_order = [ax.name for ax in glyph.smartComponentAxes]
@@ -164,6 +180,7 @@ def get_smart_component_variation_model(layer, component):
         if base_layer is not None and not base_layer.smartComponentPoleMapping:
             masters.insert(0, base_layer)
 
+    masters = unique_locations(masters)
     if len(masters) == 1:
         return None, None, None
 
