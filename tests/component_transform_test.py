@@ -403,6 +403,30 @@ class TestModes:
         assert clone.rotation == 20
         assert_close(clone.transform, component.transform)
 
+    @pytest.mark.parametrize("method", ["copy", "clone"])
+    def test_copy_keeps_the_settings(self, method):
+        component = GSComponent("_part.stem", offset=(10, 20))
+        component.alignment = -1
+        component.anchor = "top_1"
+        component.locked = True
+        component.attributes = {"fillColor": [0, 0, 0, 255]}
+        component.smartComponentValues = {"height": 350}
+
+        copied = getattr(component, method)()
+        assert copied.parent is None
+        assert copied.name == "_part.stem"
+        assert copied.position == component.position
+        assert copied.alignment == -1
+        assert copied.anchor == "top_1"
+        assert copied.locked is True
+        assert copied.attributes == {"fillColor": [0, 0, 0, 255]}
+        assert copied.smartComponentValues == {"height": 350}
+
+        copied.smartComponentValues["height"] = 100
+        copied.attributes["fillColor"][0] = 255
+        assert component.smartComponentValues == {"height": 350}
+        assert component.attributes == {"fillColor": [0, 0, 0, 255]}
+
 
 class TestUFORoundTrip:
     def test_shear_reaches_the_ufo(self, datadir, ufo_module):

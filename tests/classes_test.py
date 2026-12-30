@@ -1781,6 +1781,42 @@ class GSPathFromFileTest(GSObjectsTestCase):
         del path.nodes[-1]
         self.assertEqual(amount, len(path.nodes))
 
+    def test_copy(self):
+        path = self.path
+        path.closed = False
+        path.attributes = {"strokeWidth": 20, "gradient": {"type": "circle"}}
+
+        for copied in (path.copy(), path.clone()):
+            self.assertIsNone(copied.parent)
+            self.assertFalse(copied.closed)
+            self.assertEqual(copied.attributes, path.attributes)
+            self.assertIsNot(copied.attributes["gradient"], path.attributes["gradient"])
+            self.assertEqual(
+                [(n.position, n.type, n.smooth) for n in copied.nodes],
+                [(n.position, n.type, n.smooth) for n in path.nodes],
+            )
+            for node, original in zip(copied.nodes, path.nodes):
+                self.assertIsNot(node, original)
+                self.assertIs(node.parent, copied)
+                self.assertIs(original.parent, path)
+
+    def test_deepcopy_proxies(self):
+        paths = copy.deepcopy(self.layer.paths)
+        self.assertEqual(len(paths), len(self.layer.paths))
+        self.assertIsNot(paths[0], self.path)
+
+        nodes = copy.deepcopy(self.path.nodes)
+        self.assertEqual(len(nodes), len(self.path.nodes))
+        self.assertIsNot(nodes[0], self.path.nodes[0])
+
+    def test_node_copy(self):
+        node = GSNode((10, 20), CURVE, smooth=True)
+        copied = node.copy()
+        copied.position = (30, 40)
+        self.assertEqual(node.position, Point(10, 20))
+        self.assertEqual(copied.type, CURVE)
+        self.assertTrue(copied.smooth)
+
     def test_node_position(self):
         n = GSNode()
         n.position = Point("{10, 10}")

@@ -2170,6 +2170,10 @@ class GSNode(GSBase):
         if name is not None:
             self.name = name
 
+    def copy(self):
+        """Returns a copy of the node. Same as clone(), named as in Glyphs.app."""
+        return self.clone()
+
     def clone(self):
         """Clones the node (does not clone attributes)"""
         return GSNode(
@@ -2415,10 +2419,15 @@ class GSPath(GSBase):
         self._nodes = []
         self.attributes = {}
 
+    def copy(self):
+        """Returns a copy of the path. Same as clone(), named as in Glyphs.app."""
+        return self.clone()
+
     def clone(self):
-        """Clones the path (Does not clone attributes)"""
+        """Clones the path, with its nodes and attributes but without its parent"""
         cloned = GSPath()
         cloned.closed = self.closed
+        cloned.attributes = copy.deepcopy(self.attributes)
         cloned.nodes = [node.clone() for node in self.nodes]
         return cloned
 
@@ -2970,8 +2979,18 @@ class GSComponent(_GSTransformable):
             if tuple(offset) != (0, 0):
                 self.position = Point(offset[0], offset[1])
 
+    def copy(self):
+        """Returns a copy of the component. Same as clone(), named as in Glyphs.app."""
+        return self.clone()
+
     def clone(self):
+        """Clones the component, with all its settings but without its parent"""
         component = GSComponent(self.name)
+        component.alignment = self.alignment
+        component.anchor = self.anchor
+        component.locked = self.locked
+        component.attributes = copy.deepcopy(self.attributes)
+        component.smartComponentValues = copy.deepcopy(self.smartComponentValues)
         component._position = copy.deepcopy(self._position)
         component._scale = self._scale
         component._rotation = self._rotation
