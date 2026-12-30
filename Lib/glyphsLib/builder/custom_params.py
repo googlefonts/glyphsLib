@@ -629,18 +629,18 @@ def to_glyphs_gasp_table(value):
     }
 
 
-register(
-    ParamHandler(
-        glyphs_name="GASP Table",
-        ufo_name="openTypeGaspRangeRecords",
-        value_to_ufo=to_ufo_gasp_table,
-        value_to_glyphs=to_glyphs_gasp_table,
-    )
-)
+class GaspTableParamHandler(ParamHandler):
+    def _read_from_glyphs(self, glyphs):
+        # Write only the Glyphs 2 name, but consume both spellings on input.
+        # Keep the Glyphs 3 value if an older conversion produced both.
+        legacy = glyphs.get_custom_value(self.glyphs_name)
+        current = glyphs.get_custom_value("gasp Table")
+        return current if current is not None else legacy
+
 
 register(
-    ParamHandler(
-        glyphs_name="gasp Table",
+    GaspTableParamHandler(
+        glyphs_name="GASP Table",
         ufo_name="openTypeGaspRangeRecords",
         value_to_ufo=to_ufo_gasp_table,
         value_to_glyphs=to_glyphs_gasp_table,
