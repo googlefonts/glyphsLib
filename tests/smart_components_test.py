@@ -329,6 +329,36 @@ def test_smart_component_at_default_location(smart_font):
     assert not clockwise
 
 
+@pytest.mark.parametrize(
+    "values,expected_rect",
+    [
+        ({"Width": 0, "Height": 100, "Shift": 0}, (100, 100, 100, 100)),
+        ({"Width": 1, "Height": 100, "Shift": 0}, (100, 100, 500, 100)),
+        ({"Width": 0.5, "Height": 300, "Shift": -50}, (50, 50, 300, 300)),
+    ],
+)
+def test_smart_component_repeated_locations(values, expected_rect, smart_font):
+    # Two layers repeat the pole mapping of an earlier one. The first layer at each
+    # location is used: https://github.com/googlefonts/glyphsLib/issues/927
+    rectangle = smart_font.glyphs["_part.rectangle"]
+    for original in list(rectangle.layers)[:2]:
+        repeated = GSLayer()
+        repeated.name = "Repeated"
+        repeated.layerId = f"repeats {original.layerId}"
+        repeated.associatedMasterId = original.associatedMasterId
+        rectangle.layers.append(repeated)
+        repeated.smartComponentPoleMapping.update(original.smartComponentPoleMapping)
+        # Not even compatible with the first layer
+        repeated.paths.append(rectangle_path(7, 7, 7, 7))
+        repeated.paths[0].nodes.append(GSNode((0, 10)))
+
+    component = smart_font.glyphs["a"].layers[0].components[0]
+    component.smartComponentValues = values
+    (ufo,) = to_ufos(smart_font)
+    rect, _ = get_rectangle_data(ufo)
+    assert rect == expected_rect
+
+
 @pytest.fixture
 def missing_poles_font():
     # Expected outlines below come from native Glyphs 3.5 (3532) exports.
